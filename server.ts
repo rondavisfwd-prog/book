@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
@@ -646,8 +647,13 @@ app.use('/api', (_req, res) => {
   fail(res, 'API endpoint not found', 404);
 });
 
+// Resolve static root whether running from project root (tsx) or dist/ (compiled)
+const staticRoot = fs.existsSync(path.join(__dirname, 'index.html'))
+  ? __dirname
+  : path.resolve(__dirname, '..');
+
 // Serve static built frontend assets
-app.use('/assets', express.static(path.join(__dirname, 'assets')));
+app.use('/assets', express.static(path.join(staticRoot, 'assets')));
 
 // SPA fallback to prebuilt index.html
 app.use((req, res, next) => {
@@ -655,9 +661,13 @@ app.use((req, res, next) => {
     next();
     return;
   }
-  res.sendFile(path.join(__dirname, 'index.html'));
+  res.sendFile(path.join(staticRoot, 'index.html'));
 });
 
-app.listen(PORT, HOST, () => {
-  console.log(`Brightwood Publishers server listening on http://${HOST}:${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, HOST, () => {
+    console.log(`Brightwood Publishers server listening on http://${HOST}:${PORT}`);
+  });
+}
+
+export default app;
